@@ -145,7 +145,8 @@ def test_lidar_keeps_the_neoracer_geometry(ros):
     assert lidar.get_num_samples() == 1440 and len(scan) == 1440
     # Meters become cm. Index 0 is the front of the car: the ray at raw angle 0,
     # half a turn from the sensor's first ray at -180 degrees. The samples run
-    # clockwise, so index 1 takes the ray one bin counterclockwise of it.
+    # clockwise and the rays counterclockwise, so index 1 takes the ray one bin
+    # before it, ray 719, which points 0.25 degrees to the right of the nose.
     assert scan[0] == pytest.approx(ranges[720] * 100, rel=1e-6)
     assert scan[1] == pytest.approx(ranges[719] * 100, rel=1e-6)
     assert int((scan == 0).sum()) == 1  # the inf reads 0
