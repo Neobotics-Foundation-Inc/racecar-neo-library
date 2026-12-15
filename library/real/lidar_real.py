@@ -30,8 +30,10 @@ class LidarReal(Lidar):
     # The lidar's mount on the car, published by the driver from the car's
     # calibration: the base_link -> laser transform.
     __TF_TOPIC = "/tf_static"
-    # Until that transform arrives: the RACECAR Neo's lidar faces aft.
-    __DEFAULT_YAW = math.pi
+    # Until that transform arrives: the NeoRacer's LakiBeam faces forward and
+    # the driver ships a lidar yaw of 0.0, so the same default keeps the scan
+    # right when the transform is late or absent.
+    __DEFAULT_YAW = 0.0
 
     # The NeoRacer's LakiBeam1 publishes a full-circle scan of ~1440 bins
     # (0.25 deg per bin). The sensor's live window is 270 deg (45-315 in its
