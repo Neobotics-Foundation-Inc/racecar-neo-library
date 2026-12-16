@@ -12,19 +12,28 @@ File Description: Contains the Lidar module of the racecar_core library
 from lidar import Lidar
 
 # General
+import math
 import numpy as np
 class NDArray:  # stub - no runtime dependency on nptyping
     def __class_getitem__(cls, _): return cls
 
 # ROS2
 import rclpy as ros2
-from rclpy.qos import qos_profile_sensor_data
+from rclpy.qos import qos_profile_sensor_data, DurabilityPolicy, QoSProfile, ReliabilityPolicy
 from sensor_msgs.msg import LaserScan
+from tf2_msgs.msg import TFMessage
 
 
 class LidarReal(Lidar):
     # The ROS topic from which we get Lidar data
     __SCAN_TOPIC = "/scan"
+    # The lidar's mount on the car, published by the driver from the car's
+    # calibration: the base_link -> laser transform.
+    __TF_TOPIC = "/tf_static"
+    # Until that transform arrives: the NeoRacer's LakiBeam faces forward and
+    # the driver ships a lidar yaw of 0.0, so the same default keeps the scan
+    # right when the transform is late or absent.
+    __DEFAULT_YAW = 0.0
 
     # The NeoRacer's LakiBeam1 publishes a full-circle scan of ~1440 bins
     # (0.25 deg per bin). The sensor's live window is 270 deg (45-315 in its
@@ -40,18 +49,43 @@ class LidarReal(Lidar):
         self.__scan_sub = self.node.create_subscription(
             LaserScan, self.__SCAN_TOPIC, self.__scan_callback, qos_profile_sensor_data
         )
+        # /tf_static is latched: the mount arrives once, right after subscribing
+        latched = QoSProfile(
+            depth=100,
+            durability=DurabilityPolicy.TRANSIENT_LOCAL,
+            reliability=ReliabilityPolicy.RELIABLE,
+        )
+        self.__tf_sub = self.node.create_subscription(
+            TFMessage, self.__TF_TOPIC, self.__tf_callback, latched
+        )
 
+        self.__yaw = self.__DEFAULT_YAW
         self.__samples = np.empty(0)
         self.__samples_new = np.empty(0)
 
-    # Meters -> cm; flip to clockwise order to match the sim convention; roll a
-    # half turn so index 0 is the front of the car. No-return samples (inf) are
-    # zeroed to match the sim, so the blind rear wedge reads 0.
+    def __tf_callback(self, data):
+        for t in data.transforms:
+            if t.header.frame_id == "base_link" and t.child_frame_id == "laser":
+                q = t.transform.rotation
+                self.__yaw = math.atan2(2 * (q.w * q.z + q.x * q.y), 1 - 2 * (q.y * q.y + q.z * q.z))
+
+    # LIDAR Scan returns value in meters, multiplying by 100 to be processed in cm.
+    # Sample j looks j * 360 / n degrees clockwise from the car's nose, as in
+    # the simulator: each sample takes the ray that points there, given the
+    # lidar's mount. No return ("inf") reads as 0, to match the sim lidar.
     def __scan_callback(self, data):
-        scan_data = np.asarray(data.ranges, dtype=np.float32) * 100.0
-        scan_data = np.roll(np.flip(scan_data), len(scan_data) // 2)
-        scan_data[~np.isfinite(scan_data)] = 0.0
-        self.__samples_new = scan_data
+        ranges = np.asarray(data.ranges, dtype=np.float64) * 100
+        ranges[~np.isfinite(ranges)] = 0
+        self.__samples_new = ranges[self.__ray_order(data, len(ranges))]
+
+    def __ray_order(self, data, n):
+        """Index of the ray behind each sample."""
+        clockwise = np.arange(n) * (2 * math.pi / n)
+        # A ray at raw angle r points r + yaw counterclockwise from the nose.
+        raw = -clockwise - self.__yaw
+        # Into (-pi, pi]: the nose of an aft-facing lidar is its last ray, as before.
+        raw = math.pi - np.mod(math.pi - raw, 2 * math.pi)
+        return np.round((raw - data.angle_min) / data.angle_increment).astype(int) % n
 
     def __update(self):
         self.__samples = self.__samples_new
