@@ -33,14 +33,18 @@ notebook until its kernel is shut down. While something else drives (an app,
 a Planner mission), ``rc.drive`` and ``rc.nav`` do nothing and the terminal
 says who drives, once.
 
-On the NeoRacer, ``rc.nav`` needs the 0.9.3 driver, Nav2 up and a map loaded
-on the car. Nav2 runs with localization, which ``racecar map load NAME`` (or
-the map viewer at ``http://<car>:8088``) starts; ``racecar nav status`` says
-whether it is up. ``racecar nav`` and the Planner (``http://<car>:8090``) send
-goals to the same navigator, one source at a time. Without a map every call
-reports ``"off"`` or prints "Load a map first." once. On an older driver
-``rc.nav`` reports ``"off"`` and the program's hold on the car is not
-enforced.
+On the NeoRacer, ``rc.nav`` needs the 0.9.3 driver, Nav2 running and a map
+loaded on the car. ``racecar map load NAME`` starts localization on a saved
+map, and Nav2 with it; the map viewer at ``http://<car>:8088`` loads a map
+too. ``racecar nav status`` says whether Nav2 runs. ``racecar nav`` and the
+Planner (``http://<car>:8090``) send goals to the same navigator, one source
+at a time. Without a map every call reports ``"off"`` or prints "Load a map
+first." once. On an older driver ``rc.nav`` reports ``"off"`` and the
+program's hold on the car is not enforced.
+
+On the NeoRacer the library refreshes the hold once per frame, after
+``update()``. An ``update()`` that takes over one second ends a running goal,
+and another source may take the car meanwhile.
 
 .. automodule:: nav
    :members:

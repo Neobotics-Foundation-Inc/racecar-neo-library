@@ -13,8 +13,10 @@ rclpy = pytest.importorskip("rclpy")
 
 
 @pytest.fixture
-def ros(monkeypatch):
+def ros(monkeypatch, tmp_path):
     monkeypatch.setenv("ROS_DOMAIN_ID", "95")  # away from a running car
+    # A lease folder that does not exist, so a DriveReal built here leaves the car's hold alone.
+    monkeypatch.setenv("RACECAR_DRIVE_LEASE_DIR", str(tmp_path / "no-lease"))
     rclpy.init()
     from rclpy.executors import SingleThreadedExecutor
 
@@ -432,12 +434,16 @@ def test_go_returns_on_ctrl_c(monkeypatch, context_up, shutdowns, stop):
     assert len(done) == shutdowns
 
 
-def test_go_cancels_the_programs_goal_before_shutdown(monkeypatch):
+@pytest.mark.parametrize("context_up", [False, True])
+def test_go_cancels_the_programs_goal_before_shutdown(monkeypatch, context_up):
     import racecar_core_real
 
-    monkeypatch.setattr(racecar_core_real.ros2, "ok", lambda *a, **k: False)
+    calls = []
+    monkeypatch.setattr(racecar_core_real.ros2, "ok", lambda *a, **k: context_up)
+    monkeypatch.setattr(racecar_core_real.ros2, "shutdown", lambda *a, **k: calls.append("shutdown"))
     rc = bare_racecar(FakeExecutor(KeyboardInterrupt()))
+    rc.nav._stop = lambda: calls.append("stop")
     rc.set_start_update(lambda: None, lambda: None)
     rc.go()
     # As upstream's go() does, it cancels the program's rc.nav goal on the way out, after Ctrl+C too.
-    assert rc.nav.stops == 1
+    assert calls == (["stop", "shutdown"] if context_up else ["stop"])
