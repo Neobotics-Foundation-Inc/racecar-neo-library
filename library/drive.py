@@ -72,10 +72,11 @@ class Drive(abc.ABC):
                 RacecarSim.
 
         Note:
-            The NeoRacer starts at a max speed of 1.0 (full scale). A speed of
-            1.0 then commands the driver's top speed, which is 6 m/s in the
-            driver's default settings. RacecarSim starts at a max speed of 0.25.
-            Lower the max speed to slow the whole program down in one place.
+            The NeoRacer starts at a max speed of 1.0 (full scale). At that max
+            speed, a speed of 1.0 asks the drive board for the driver's top
+            speed setting, which is 6 m/s by default. The car itself tops out
+            near 4 m/s. RacecarSim starts at a max speed of 0.25. Lower the max
+            speed to slow the whole program down in one place.
 
         Warning:
             The RACECAR contains expensive and fragile equipment.  Please only run
