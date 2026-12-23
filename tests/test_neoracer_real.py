@@ -246,6 +246,16 @@ class FakeModule:
         raise AttributeError(attr)
 
 
+class FakeNav:
+    """Stands in for rc.nav and counts the cancels go() makes on its way out."""
+
+    def __init__(self):
+        self.stops = 0
+
+    def _stop(self):
+        self.stops += 1
+
+
 def bare_racecar(executor, scan_ready=True):
     """A RacecarReal with only what go() reads, so no node or thread starts."""
     from racecar_core_real import RacecarReal
@@ -259,6 +269,7 @@ def bare_racecar(executor, scan_ready=True):
     for name in ("drive", "controller", "camera", "physics", "vision", "slam", "telemetry"):
         setattr(rc, name, FakeModule(name, rc.updated))
     rc.lidar = FakeLidar(scan_ready)
+    rc.nav = FakeNav()
     executor.racecar = rc
     return rc
 

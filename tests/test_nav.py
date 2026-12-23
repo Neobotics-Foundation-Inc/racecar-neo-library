@@ -62,7 +62,7 @@ def test_drives_while_it_holds_the_car(drive):
     d, lease, sent = drive
     d.set_speed_angle(1.0, 0.0)
     tick(d)
-    assert sent == [0.25] and d.holds_car() and d.refused_by() == ""
+    assert sent == [1.0] and d.holds_car() and d.refused_by() == ""  # the NeoRacer's full scale
 
 
 def test_refused_says_so_once_and_sends_nothing(drive, capsys):
@@ -93,7 +93,7 @@ def test_free_again_it_drives_from_a_stop(drive, capsys):
     tick(d)
     d.set_speed_angle(0.4, 0.0)
     tick(d)
-    assert sent[-1] == pytest.approx(0.1)
+    assert sent[-1] == pytest.approx(0.4)  # 0.4 at the NeoRacer's scale of 1.0
 
 
 def test_while_nav_drives_drive_calls_are_ignored(drive, capsys):
@@ -165,7 +165,8 @@ class FakeDrive:
 
 @pytest.fixture
 def nav(ros, tmp_path, monkeypatch):
-    from racecar_neo_ros2_driver import missions
+    # The NeoRacer driver's missions module; without the driver on the path these cases skip.
+    missions = pytest.importorskip("neoracer_ros2_driver.missions")
     from nav_real import NavReal
 
     monkeypatch.setenv("RACECAR_MAP_ROOT", str(tmp_path))

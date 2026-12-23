@@ -32,7 +32,7 @@ def test_every_real_node_skips_parameter_services():
             assert isinstance(flag, ast.Constant) and flag.value is False, (
                 f"{path.name}:{call.lineno} creates a node with parameter services"
             )
-    assert found >= 11  # ten modules and racecar_core_real's rate node
+    assert found >= 12  # eleven modules and racecar_core_real's rate node
 
 
 def class_constant(path, class_name, name):
