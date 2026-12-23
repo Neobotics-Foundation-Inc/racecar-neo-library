@@ -28,7 +28,7 @@ from ackermann_msgs.msg import AckermannDriveStamped
 def program_lease():
     """Return the driver's drive lease for this program, or None without the driver."""
     try:
-        from racecar_neo_ros2_driver.drive_lease import DriveLease
+        from neoracer_ros2_driver.drive_lease import DriveLease
     except ImportError:
         return None
     # One owner per program, so two programs do not share the car.
@@ -113,6 +113,8 @@ class DriveReal(Drive):
         """
         Stamps and publishes the current drive message. racecar_core_real calls
         this once per frame from its run thread. The module has no publish timer.
+        The program's hold on the car is refreshed here too, so an update() that
+        blocks for over 1.0 s lets the hold lapse until the next frame.
         """
         if self.__lease is not None and not self.__lease.hold():
             holder = self.__lease.refused()  # "Planner is driving."

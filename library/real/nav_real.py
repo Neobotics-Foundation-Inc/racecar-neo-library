@@ -43,8 +43,8 @@ ALIVE_SEC = 0.2  # the navigator stops a goal 0.5 s after the last one
 def driver_modules():
     """Return (NavLink, missions) from the driver, or None without it."""
     try:
-        from racecar_neo_ros2_driver import missions
-        from racecar_neo_ros2_driver.nav_link import NavLink
+        from neoracer_ros2_driver import missions
+        from neoracer_ros2_driver.nav_link import NavLink
     except ImportError:
         return None
     return NavLink, missions
@@ -82,7 +82,7 @@ class NavReal(Nav):
             rc_utils.print_warning("rc.nav works only on the car.")
             return False
         link_class, self.__missions = found
-        self.node = ros2.create_node("nav_client")
+        self.node = ros2.create_node("nav_client", start_parameter_services=False)
         executor = self.__executor or ros2.get_global_executor()
         executor.add_node(self.node)
         self.__link = link_class(self.node)
