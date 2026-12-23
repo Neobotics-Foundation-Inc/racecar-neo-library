@@ -98,3 +98,18 @@ def test_no_return_reads_zero(lidar):
     samples = feed(lidar, ranges)
     assert samples[0] == 0 and samples[N // 4] == 0
     assert np.isfinite(samples).all()
+
+
+def test_an_empty_scan_keeps_the_last_samples(lidar):
+    # The LakiBeam sends 1440 ranges every frame, so an empty scan is a fault:
+    # the reader keeps the last scan instead of dividing by zero.
+    feed(lidar, np.full(N, 2.0))
+    samples = feed(lidar, [])
+    assert len(samples) == N
+    assert samples == pytest.approx(np.full(N, 200.0))
+
+
+def test_an_empty_first_scan_gives_no_samples(lidar):
+    # With no scan yet, an empty frame leaves the reader empty, so go() keeps
+    # waiting for the first scan.
+    assert len(feed(lidar, [])) == 0
