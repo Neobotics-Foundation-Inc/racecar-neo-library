@@ -16,6 +16,17 @@ from enum import IntEnum
 class Controller(abc.ABC):
     """
     Handles input from the controller and exposes constant input state per frame.
+
+    Note:
+        On the NeoRacer the controller is the FlySky handset. The driver
+        publishes the handset's sticks and mode switch on /joy. The throttle
+        stick reads as the left joystick's y axis, and the steering stick
+        reads as the right joystick's x axis. The mode switch reads as LB
+        while it is up (manual) and as RB while it is down (autonomy), so
+        was_pressed(Button.RB) is True for one frame when the switch goes
+        down. The handset has no A, B, X, Y, START or BACK buttons, no
+        joystick buttons and no triggers. Those buttons never read as
+        pressed, and both triggers read 0.
     """
 
     class Button(IntEnum):
