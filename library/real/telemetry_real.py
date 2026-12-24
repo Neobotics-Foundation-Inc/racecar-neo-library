@@ -8,7 +8,7 @@ Racecar Neo LTS
 File Name: telemetry_real.py
 File Description: Contains the Telemetry module of the racecar_core library.
 Ported from MITUavNeo/uav-neo-library. Subscribes to /diagnostics so labs
-can read driver health (EdgeTPU inference timing, etc.) alongside their own
+can read driver health (YOLO inference timing, etc.) alongside their own
 recorded variables.
 """
 
@@ -67,8 +67,8 @@ class TelemetryReal(Telemetry):
         Example::
 
             diag = rc.telemetry.get_diagnostics()
-            if "EdgeTPU Inference" in diag:
-                print(diag["EdgeTPU Inference"]["avg_inference_ms"])
+            if "YOLO Inference" in diag:
+                print(diag["YOLO Inference"]["avg_inference_ms"])
         """
         return dict(self.__diagnostics)
 

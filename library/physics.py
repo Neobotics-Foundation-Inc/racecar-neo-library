@@ -114,8 +114,8 @@ class Physics(abc.ABC):
 
         Returns:
             The average forward speed of the car over the last frame in m/s,
-            derived from the NEO-PIT hall encoder (the Teensy applies the gear
-            ratios and wheel circumference). Positive is forward.
+            as the drive board measures it from the wheel encoder. Positive is
+            forward.
 
         Note:
             --- In the Simulator ---
@@ -136,10 +136,10 @@ class Physics(abc.ABC):
     @abc.abstractmethod
     def get_battery_voltage(self) -> float:
         """
-        Returns the battery bus voltage measured by the NEO-PIT power sensor.
+        Returns the battery voltage measured by the drive board.
 
         Returns:
-            The bus voltage in volts (INA226 sensor).
+            The battery voltage in volts.
 
         Note:
             --- In the Simulator ---
@@ -163,10 +163,10 @@ class Physics(abc.ABC):
     @abc.abstractmethod
     def get_battery_current(self) -> float:
         """
-        Returns the battery current measured by the NEO-PIT power sensor.
+        Returns the battery current.
 
         Returns:
-            The current draw in amps (INA226 sensor).
+            The current draw in amps.
 
         Note:
             --- In the Simulator ---

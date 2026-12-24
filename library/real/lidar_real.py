@@ -75,6 +75,10 @@ class LidarReal(Lidar):
     # lidar's mount. No return ("inf") reads as 0, to match the sim lidar.
     def __scan_callback(self, data):
         ranges = np.asarray(data.ranges, dtype=np.float64) * 100
+        # The LakiBeam sends 1440 ranges every frame, so an empty scan is a
+        # fault. Keep the last scan rather than divide by its length below.
+        if len(ranges) == 0:
+            return
         ranges[~np.isfinite(ranges)] = 0
         self.__samples_new = ranges[self.__ray_order(data, len(ranges))]
 
