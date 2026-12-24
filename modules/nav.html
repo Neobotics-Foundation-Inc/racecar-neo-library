@@ -142,6 +142,23 @@ runs is refused. In RacecarSim the status is always <code class="docutils litera
 </span><span id="line-7">        <span class="nb">print</span><span class="p">(</span><span class="s2">"Made it"</span><span class="p">)</span>
 </span></code></pre></div>
 </div>
+<p>The NeoRacer’s FlySky handset has no A or B button, so on the NeoRacer the
+example above never sends a goal. The handset’s mode switch reads as RB while
+it is down and as LB while it is up. This program sends the goal when the
+switch goes down and cancels it when the switch goes up. Ctrl-C ends the
+program and cancels its goal too.</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><code><span id="line-1"><span class="k">def</span><span class="w"> </span><span class="nf">update</span><span class="p">():</span>
+</span><span id="line-2">    <span class="k">if</span> <span class="n">rc</span><span class="o">.</span><span class="n">controller</span><span class="o">.</span><span class="n">was_pressed</span><span class="p">(</span><span class="n">rc</span><span class="o">.</span><span class="n">controller</span><span class="o">.</span><span class="n">Button</span><span class="o">.</span><span class="n">RB</span><span class="p">):</span>
+</span><span id="line-3">        <span class="n">rc</span><span class="o">.</span><span class="n">nav</span><span class="o">.</span><span class="n">go_to</span><span class="p">(</span><span class="mf">2.0</span><span class="p">,</span> <span class="mf">1.0</span><span class="p">)</span>          <span class="c1"># map meters, any heading</span>
+</span><span id="line-4">    <span class="k">if</span> <span class="n">rc</span><span class="o">.</span><span class="n">controller</span><span class="o">.</span><span class="n">was_pressed</span><span class="p">(</span><span class="n">rc</span><span class="o">.</span><span class="n">controller</span><span class="o">.</span><span class="n">Button</span><span class="o">.</span><span class="n">LB</span><span class="p">):</span>
+</span><span id="line-5">        <span class="n">rc</span><span class="o">.</span><span class="n">nav</span><span class="o">.</span><span class="n">cancel</span><span class="p">()</span>
+</span><span id="line-6">    <span class="k">if</span> <span class="n">rc</span><span class="o">.</span><span class="n">nav</span><span class="o">.</span><span class="n">get_status</span><span class="p">()</span> <span class="o">==</span> <span class="n">rc</span><span class="o">.</span><span class="n">nav</span><span class="o">.</span><span class="n">ARRIVED</span><span class="p">:</span>
+</span><span id="line-7">        <span class="nb">print</span><span class="p">(</span><span class="s2">"Made it"</span><span class="p">)</span>
+</span></code></pre></div>
+</div>
+<p>Send goals from <code class="docutils literal notranslate"><span class="pre">update()</span></code>, not from <code class="docutils literal notranslate"><span class="pre">start()</span></code>. The library reads the
+navigator’s state only after <code class="docutils literal notranslate"><span class="pre">start()</span></code> returns, so a goal sent from
+<code class="docutils literal notranslate"><span class="pre">start()</span></code> prints “Load a map first.” and does not start.</p>
 <p>The program holds the car from <code class="docutils literal notranslate"><span class="pre">create_racecar()</span></code> until it exits, and a
 notebook until its kernel is shut down. While something else drives (an app,
 a Planner mission), <code class="docutils literal notranslate"><span class="pre">rc.drive</span></code> and <code class="docutils literal notranslate"><span class="pre">rc.nav</span></code> do nothing and the terminal

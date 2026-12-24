@@ -131,6 +131,18 @@ File Description: Defines the interface of the Controller module of the racecar_
 <dt class="sig sig-object py" id="controller.Controller">
 <span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">controller.</span></span><span class="sig-name descname"><span class="pre">Controller</span></span><a class="headerlink" href="#controller.Controller" title="Link to this definition" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#controller.Controller'"><span>#</span></a></dt>
 <dd><p>Handles input from the controller and exposes constant input state per frame.</p>
+<div class="admonition note">
+<p class="admonition-title">Note</p>
+<p>On the NeoRacer the controller is the FlySky handset. The driver
+publishes the handset’s sticks and mode switch on /joy. The throttle
+stick reads as the left joystick’s y axis, and the steering stick
+reads as the right joystick’s x axis. The mode switch reads as LB
+while it is up (manual) and as RB while it is down (autonomy), so
+was_pressed(Button.RB) is True for one frame when the switch goes
+down. The handset has no A, B, X, Y, START or BACK buttons, no
+joystick buttons and no triggers. Those buttons never read as
+pressed, and both triggers read 0.</p>
+</div>
 <dl class="py class">
 <dt class="sig sig-object py" id="controller.Controller.Button">
 <span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">Button</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">value</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#controller.Controller.Button" title="Link to this definition" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#controller.Controller.Button'"><span>#</span></a></dt>

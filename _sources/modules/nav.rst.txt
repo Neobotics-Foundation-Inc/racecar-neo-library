@@ -28,6 +28,26 @@ Each call stands on parts you built earlier in the course:
        if rc.nav.get_status() == rc.nav.ARRIVED:
            print("Made it")
 
+The NeoRacer's FlySky handset has no A or B button, so on the NeoRacer the
+example above never sends a goal. The handset's mode switch reads as RB while
+it is down and as LB while it is up. This program sends the goal when the
+switch goes down and cancels it when the switch goes up. Ctrl-C ends the
+program and cancels its goal too.
+
+.. code-block:: python
+
+   def update():
+       if rc.controller.was_pressed(rc.controller.Button.RB):
+           rc.nav.go_to(2.0, 1.0)          # map meters, any heading
+       if rc.controller.was_pressed(rc.controller.Button.LB):
+           rc.nav.cancel()
+       if rc.nav.get_status() == rc.nav.ARRIVED:
+           print("Made it")
+
+Send goals from ``update()``, not from ``start()``. The library reads the
+navigator's state only after ``start()`` returns, so a goal sent from
+``start()`` prints "Load a map first." and does not start.
+
 The program holds the car from ``create_racecar()`` until it exits, and a
 notebook until its kernel is shut down. While something else drives (an app,
 a Planner mission), ``rc.drive`` and ``rc.nav`` do nothing and the terminal
