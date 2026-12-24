@@ -1,6 +1,8 @@
-"""The NeoRacer's changes to the real (ROS 2) modules: drive, display, LED, lidar, go(), nodes."""
+"""The NeoRacer's changes to the real (ROS 2) modules: drive, the hold, display, LED, lidar, go(), nodes."""
 
 import math
+import os
+import sys
 import threading
 import time
 
@@ -11,8 +13,10 @@ rclpy = pytest.importorskip("rclpy")
 
 
 @pytest.fixture
-def ros(monkeypatch):
+def ros(monkeypatch, tmp_path):
     monkeypatch.setenv("ROS_DOMAIN_ID", "95")  # away from a running car
+    # A lease folder that does not exist, so a DriveReal built here leaves the car's hold alone.
+    monkeypatch.setenv("RACECAR_DRIVE_LEASE_DIR", str(tmp_path / "no-lease"))
     rclpy.init()
     from rclpy.executors import SingleThreadedExecutor
 
@@ -77,6 +81,85 @@ def test_drive_publishes_on_update_without_a_timer(ros):
     assert msg.drive.speed == pytest.approx(0.5)
     assert msg.drive.steering_angle == pytest.approx(-0.25)  # positive angle is right
     assert msg.header.frame_id == "base_link"
+
+
+# -- the hold on the car --
+
+
+def test_the_hold_and_rc_nav_use_the_neoracer_driver():
+    import drive_real
+    import nav_real
+
+    drive_lease = pytest.importorskip("neoracer_ros2_driver.drive_lease")
+    nav_link = pytest.importorskip("neoracer_ros2_driver.nav_link")
+    from neoracer_ros2_driver import missions
+
+    lease = drive_real.program_lease()
+    assert isinstance(lease, drive_lease.DriveLease)
+    assert (lease.owner, lease.name) == (f"program-{os.getpid()}", "Program")
+    assert nav_real.driver_modules() == (nav_link.NavLink, missions)
+
+
+def test_the_hold_and_rc_nav_are_off_on_an_older_driver(monkeypatch):
+    import drive_real
+    import nav_real
+
+    # A driver before 0.9.3 has the package but none of these modules.
+    package = sys.modules.get("neoracer_ros2_driver")
+    for name in ("drive_lease", "missions", "nav_link"):
+        monkeypatch.setitem(sys.modules, f"neoracer_ros2_driver.{name}", None)
+        if package is not None:
+            monkeypatch.delattr(package, name, raising=False)
+    assert drive_real.program_lease() is None
+    assert nav_real.driver_modules() is None
+
+
+def test_a_slow_update_lets_the_hold_lapse(ros, tmp_path, capsys):
+    """
+    The heartbeat runs on the run thread, after update(). An update() that blocks for
+    over 1.0 s ages the record past STALE_SEC, so the car is free meanwhile. Upstream's
+    heartbeat runs on a node timer, which a slow update() does not block.
+    """
+    drive_lease = pytest.importorskip("neoracer_ros2_driver.drive_lease")
+    from drive_real import DriveReal
+
+    now = [100.0]
+    lease = drive_lease.DriveLease("program-1", "Program", where=tmp_path, clock=lambda: now[0])
+    drive = DriveReal(lease)
+    sent = []
+    drive._DriveReal__publisher = type("P", (), {"publish": lambda self, m: sent.append(m.drive.speed)})()
+    drive.set_speed_angle(0.5, 0.0)
+    drive._DriveReal__update()
+    assert sent == [0.5] and drive.holds_car()
+
+    # A 1.5 s update() with nobody else driving: the record is stale from 1.0 s on, and
+    # the next frame takes the hold again and drives on, with nothing printed.
+    now[0] += 1.2
+    assert drive_lease.holder(tmp_path, now[0]) is None
+    now[0] += 0.3
+    drive._DriveReal__update()
+    assert sent == [0.5, 0.5] and drive.holds_car()
+    assert "driving" not in capsys.readouterr().out
+
+    # The same 1.5 s update() while web teleop takes the free car: the holder line prints
+    # once and nothing is published; once teleop lets go, the program drives again from a stop.
+    other = drive_lease.DriveLease("webteleop", "Web Teleop", where=tmp_path, clock=lambda: now[0])
+    now[0] += 1.2
+    assert other.take()
+    now[0] += 0.3
+    for _ in range(3):
+        drive._DriveReal__update()
+    told = "Web Teleop is driving. rc.drive will not drive the car until it stops."
+    assert sent == [0.5, 0.5] and capsys.readouterr().out.count(told) == 1
+    assert not drive.holds_car() and drive.refused_by() == "Web Teleop is driving."
+    other.release()
+    drive._DriveReal__update()
+    assert sent[-1] == 0.0 and "Web Teleop has stopped driving." in capsys.readouterr().out
+    drive.set_speed_angle(0.0, 0.0)
+    drive._DriveReal__update()
+    drive.set_speed_angle(0.4, 0.0)
+    drive._DriveReal__update()
+    assert sent[-3:] == [0.0, 0.0, pytest.approx(0.4)]
 
 
 # -- display and LED --
@@ -246,6 +329,16 @@ class FakeModule:
         raise AttributeError(attr)
 
 
+class FakeNav:
+    """Stands in for rc.nav and counts the cancels go() makes on its way out."""
+
+    def __init__(self):
+        self.stops = 0
+
+    def _stop(self):
+        self.stops += 1
+
+
 def bare_racecar(executor, scan_ready=True):
     """A RacecarReal with only what go() reads, so no node or thread starts."""
     from racecar_core_real import RacecarReal
@@ -259,6 +352,7 @@ def bare_racecar(executor, scan_ready=True):
     for name in ("drive", "controller", "camera", "physics", "vision", "slam", "telemetry"):
         setattr(rc, name, FakeModule(name, rc.updated))
     rc.lidar = FakeLidar(scan_ready)
+    rc.nav = FakeNav()
     executor.racecar = rc
     return rc
 
@@ -338,3 +432,18 @@ def test_go_returns_on_ctrl_c(monkeypatch, context_up, shutdowns, stop):
         pytest.fail("go() let Ctrl+C through instead of returning")
     # rclpy's Ctrl+C handler may have shut the context down already.
     assert len(done) == shutdowns
+
+
+@pytest.mark.parametrize("context_up", [False, True])
+def test_go_cancels_the_programs_goal_before_shutdown(monkeypatch, context_up):
+    import racecar_core_real
+
+    calls = []
+    monkeypatch.setattr(racecar_core_real.ros2, "ok", lambda *a, **k: context_up)
+    monkeypatch.setattr(racecar_core_real.ros2, "shutdown", lambda *a, **k: calls.append("shutdown"))
+    rc = bare_racecar(FakeExecutor(KeyboardInterrupt()))
+    rc.nav._stop = lambda: calls.append("stop")
+    rc.set_start_update(lambda: None, lambda: None)
+    rc.go()
+    # As upstream's go() does, it cancels the program's rc.nav goal on the way out, after Ctrl+C too.
+    assert calls == (["stop", "shutdown"] if context_up else ["stop"])
